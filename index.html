@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ruota della Fortuna - 28 Nomi</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body>
+    <div id="root"></div>
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        function RouletteGame() {
+          // Input per i 28 nomi dei partecipanti
+          const [inputNames, setInputNames] = useState(Array(28).fill(''));
+          
+          // Classifica degli ultimi 6 protetti (6° ultimo -> Vincitore)
+          const [protectedNames, setProtectedNames] = useState(Array(6).fill(''));
+
+          const [gameStarted, setGameStarted] = useState(false);
+          const [namesList, setNamesList] = useState([]);
+          const [spinning, setSpinning] = useState(false);
+          const [rotation, setRotation] = useState(0);
+          const [currentName, setCurrentName] = useState(null);
+          const [eliminatedNames, setEliminatedNames] = useState([]);
+          const [gameOver, setGameOver] = useState(false);
+          const [showConfetti, setShowConfetti] = useState(false);
+          
+          const canvasRef = useRef(null);
+          const confettiRef = useRef(null);
+
+          const handleNameChange = (index, value) => {
+            const newNames = [...inputNames];
+            newNames[index] = value;
+            setInputNames(newNames);
+          };
+
+          const handleProtectedChange = (index, value) => {
+            const newProt = [...protectedNames];
+            newProt[index] = value;
+            setProtectedNames(newProt);
+          };
+
+          const drawWheel = () => {
+            const canvas = canvasRef.current;
+            if (!canvas || namesList.length === 0) return;
+            
+            const ctx = canvas.getContext('2d');
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            const radius = 280;
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            const anglePerSegment = (Math.PI * 2) / namesList.length;
+            
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+            ctx.shadowBlur = 30;
+            ctx.shadowOffsetX = 0;
+            ctx.shadowOffsetY = 0;
+            
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, radius + 25, 0, Math.PI * 2);
+            ctx.strokeStyle = '#8B4513';
+            ctx.lineWidth = 12;
+            ctx.stroke();
+            
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, radius + 20, 0, Math.PI * 2);
+            ctx.strokeStyle = '#FFD700';
+            ctx.lineWidth = 10;
+            ctx.stroke();
+            
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, radius + 12, 0, Math.PI * 2);
+            ctx.strokeStyle = '#8B4513';
+            ctx.lineWidth = 6;
+            ctx.stroke();
+            
+            ctx.shadowBlur = 0;
+            
+            namesList.forEach((name, index) => {
+              const startAngle = index * anglePerSegment + (rotation * Math.PI / 180);
+              const endAngle = startAngle + anglePerSegment;
+              const isWinning = currentName === name;
+              
+              ctx.beginPath();
+              ctx.moveTo(centerX, centerY);
+              ctx.arc(centerX, centerY, radius, startAngle, endAngle);
+              ctx.closePath();
+              
+              const gradient = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, radius);
+              
+              if (isWinning) {
+                gradient.addColorStop(0, '#FFFF00');
+                gradient.addColorStop(0.5, '#FFD700');
+                gradient.addColorStop(1, '#FFA500');
+              } else if (index % 2 === 0) {
+                gradient.addColorStop(0, '#FF4444');
+                gradient.addColorStop(0.5, '#FF0000');
+                gradient.addColorStop(1, '#990000');
+              } else {
+                gradient.addColorStop(0, '#444444');
+                gradient.addColorStop(0.5, '#222222');
+                gradient.addColorStop(1, '#000000');
+              }
+              ctx.fillStyle = gradient;
+              ctx.fill();
+              
+              ctx.strokeStyle = isWinning ? '#FFFFFF' : '#FFD700';
+              ctx.lineWidth = isWinning ? 8 : 4;
+              ctx.stroke();
+              
+              ctx.save();
+              ctx.translate(centerX, centerY);
+              ctx.rotate(startAngle + anglePerSegment / 2);
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              
+              ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+              ctx.shadowBlur = 6;
+              ctx.shadowOffsetX = 3;
+              ctx.shadowOffsetY = 3;
+              
+              // Adatta font in base alla lunghezza del nome
+              const fontSize = name.length > 10 ? (isWinning ? '20px' : '14px') : (isWinning ? '30px' : '20px');
+              ctx.font = `bold ${fontSize} Arial`;
+              ctx.strokeStyle = '#000000';
+              ctx.lineWidth = 4;
+              
+              const displayName = name.length > 12 ? name.substring(0, 10) + '..' : name;
+              ctx.strokeText(displayName, radius * 0.65, 0);
+              
+              ctx.fillStyle = isWinning ? '#8B0000' : '#FFFFFF'; 
+              ctx.fillText(displayName, radius * 0.65, 0);
+              ctx.restore();
+            });
+            
+            if (currentName !== null) {
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, 110, 0, Math.PI * 2);
+                
+                const winningCenterGradient = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, 110);
+                winningCenterGradient.addColorStop(0, '#FFFACD');
+                winningCenterGradient.addColorStop(0.5, '#FFD700');
+                winningCenterGradient.addColorStop(1, '#DAA520');
+                ctx.fillStyle = winningCenterGradient;
+                ctx.fill();
+                
+                ctx.strokeStyle = '#8B4513';
+                ctx.lineWidth = 12;
+                ctx.stroke();
+
+                ctx.save();
+                ctx.translate(centerX, centerY);
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                
+                ctx.shadowColor = 'rgba(139, 0, 0, 0.8)';
+                ctx.shadowBlur = 15;
+                ctx.shadowOffsetX = 4;
+                ctx.shadowOffsetY = 4;
+                
+                const centerFontSize = currentName.length > 8 ? '36px' : '46px';
+                ctx.font = `bold ${centerFontSize} Arial`;
+                ctx.strokeStyle = '#FFFFFF';
+                ctx.lineWidth = 6;
+                ctx.strokeText(currentName, 0, 0);
+                
+                ctx.fillStyle = '#FF0000';
+                ctx.fillText(currentName, 0, 0);
+                ctx.restore();
+                
+            } else {
+                const centerGradient = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, 100);
+                centerGradient.addColorStop(0, '#FFD700');
+                centerGradient.addColorStop(0.5, '#FFA500');
+                centerGradient.addColorStop(0.8, '#FF8C00');
+                centerGradient.addColorStop(1, '#FF6347');
+                
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, 100, 0, Math.PI * 2);
+                ctx.fillStyle = centerGradient;
+                ctx.fill();
+                
+                ctx.strokeStyle = '#8B4513';
+                ctx.lineWidth = 8;
+                ctx.stroke();
+                
+                ctx.save();
+                ctx.translate(centerX, centerY);
+                for (let i = 0; i < 12; i++) {
+                  ctx.save();
+                  ctx.rotate((i * Math.PI) / 6);
+                  
+                  const rayGradient = ctx.createLinearGradient(0, 0, 0, -80);
+                  rayGradient.addColorStop(0, '#8B4513');
+                  rayGradient.addColorStop(1, '#D2691E');
+                  
+                  ctx.strokeStyle = rayGradient;
+                  ctx.lineWidth = 6;
+                  ctx.beginPath();
+                  ctx.moveTo(0, 0);
+                  ctx.lineTo(0, -80);
+                  ctx.stroke();
+                  
+                  ctx.beginPath();
+                  ctx.arc(0, -75, 5, 0, Math.PI * 2);
+                  ctx.fillStyle = '#FFD700';
+                  ctx.fill();
+                  ctx.restore();
+                }
+                ctx.restore();
+                
+                const innerGradient = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, 25);
+                innerGradient.addColorStop(0, '#FFD700');
+                innerGradient.addColorStop(1, '#B8860B');
+                
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, 25, 0, Math.PI * 2);
+                ctx.fillStyle = innerGradient;
+                ctx.fill();
+                ctx.strokeStyle = '#8B4513';
+                ctx.lineWidth = 4;
+                ctx.stroke();
+            }
+
+            for (let i = 0; i < 16; i++) {
+              const angle = (i / 16) * Math.PI * 2;
+              const x = centerX + Math.cos(angle) * (radius + 18);
+              const y = centerY + Math.sin(angle) * (radius + 18);
+              
+              const gemGradient = ctx.createRadialGradient(x, y, 0, x, y, 8);
+              gemGradient.addColorStop(0, '#FFFF00');
+              gemGradient.addColorStop(0.5, '#FFD700');
+              gemGradient.addColorStop(1, '#FFA500');
+              
+              ctx.beginPath();
+              ctx.arc(x, y, 8, 0, Math.PI * 2);
+              ctx.fillStyle = gemGradient;
+              ctx.fill();
+              ctx.strokeStyle = '#8B4513';
+              ctx.lineWidth = 2;
+              ctx.stroke();
+            }
+
+            ctx.save();
+            ctx.translate(centerX, centerY);
+
+            const arrowLength = 70; 
+            const headLength = 25; 
+            const bodyLength = arrowLength - headLength; 
+            const arrowHeight = 30; 
+            const bodyHalfHeight = arrowHeight / 2 - 5; 
+            const headHalfHeight = 40 / 2;
+            const distanceFromWheel = radius + 30; 
+
+            const bodyGradient = ctx.createLinearGradient(distanceFromWheel + headLength, 0, distanceFromWheel + arrowLength, 0);
+            bodyGradient.addColorStop(0, '#A9A9A9'); 
+            bodyGradient.addColorStop(0.3, '#D3D3D3'); 
+            bodyGradient.addColorStop(0.7, '#D3D3D3');
+            bodyGradient.addColorStop(1, '#A9A9A9'); 
+
+            ctx.beginPath();
+            ctx.rect(distanceFromWheel + headLength, -bodyHalfHeight, bodyLength, bodyHalfHeight * 2); 
+            ctx.fillStyle = bodyGradient;
+            ctx.fill();
+            ctx.strokeStyle = '#555555'; 
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            const headGradient = ctx.createLinearGradient(distanceFromWheel, 0, distanceFromWheel + headLength, 0);
+            headGradient.addColorStop(0, '#DAA520'); 
+            headGradient.addColorStop(0.5, '#FFD700'); 
+            headGradient.addColorStop(1, '#B8860B'); 
+
+            ctx.beginPath();
+            ctx.moveTo(distanceFromWheel, 0); 
+            ctx.lineTo(distanceFromWheel + headLength, -headHalfHeight); 
+            ctx.lineTo(distanceFromWheel + headLength, headHalfHeight);
+            ctx.closePath();
+
+            ctx.fillStyle = headGradient;
+            ctx.fill();
+            ctx.strokeStyle = '#8B4513'; 
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            ctx.restore();
+          };
+
+          const drawConfetti = () => {
+            const canvas = confettiRef.current;
+            if (!canvas) return;
+            
+            const ctx = canvas.getContext('2d');
+            const confettiPieces = [];
+            const colors = ['#FFD700', '#FF0000', '#00FF00', '#0000FF', '#FF00FF', '#FFA500', '#00FFFF'];
+            
+            for (let i = 0; i < 150; i++) {
+              confettiPieces.push({
+                x: Math.random() * canvas.width,
+                y: -20,
+                w: Math.random() * 10 + 5,
+                h: Math.random() * 15 + 5,
+                vx: (Math.random() - 0.5) * 4,
+                vy: Math.random() * 3 + 2,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                rotation: Math.random() * Math.PI * 2,
+                rotationSpeed: (Math.random() - 0.5) * 0.2
+              });
+            }
+            
+            let frame = 0;
+            const animate = () => {
+              if (frame > 180) {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                setShowConfetti(false);
+                return;
+              }
+              
+              ctx.clearRect(0, 0, canvas.width, canvas.height);
+              
+              confettiPieces.forEach(p => {
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.rotation);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                ctx.restore();
+                
+                p.x += p.vx;
+                p.y += p.vy;
+                p.rotation += p.rotationSpeed;
+                p.vy += 0.1;
+              });
+              
+              frame++;
+              requestAnimationFrame(animate);
+            };
+            
+            animate();
+          };
+
+          useEffect(() => {
+            if (gameStarted) {
+              drawWheel();
+            }
+          }, [namesList, rotation, currentName, gameStarted]);
+
+          useEffect(() => {
+            if (showConfetti) {
+              drawConfetti();
+            }
+          }, [showConfetti]);
+
+          const startGame = () => {
+            // Filtra e pulisce i nomi dai bianchi esterni
+            const cleanedNames = inputNames.map(n => n.trim()).filter(n => n !== '');
+            const cleanedProtected = protectedNames.map(n => n.trim()).filter(n => n !== '');
+
+            if (cleanedNames.length !== 28) {
+              alert('Inserisci tutti e 28 i nomi dei partecipanti per iniziare.');
+              return;
+            }
+
+            if (cleanedProtected.length !== 6) {
+              alert('Inserisci l\'elenco esatto dei 6 nomi finali.');
+              return;
+            }
+
+            // Verifica che i 6 nomi protetti esistano nella lista generale
+            const checkNamesExist = cleanedProtected.every(pName => cleanedNames.includes(pName));
+            if (!checkNamesExist) {
+              alert('Uno o più nomi finali inseriti non sono presenti nell\'elenco principale dei 28 partecipanti.');
+              return;
+            }
+
+            // Verifica duplicati nell'elenco protetti
+            if (new Set(cleanedProtected).size !== 6) {
+              alert('I 6 nomi finali devono essere tutti diversi tra loro.');
+              return;
+            }
+
+            setNamesList(cleanedNames);
+            setGameStarted(true);
+          };
+
+          const shuffleNames = () => {
+            if (spinning || currentName !== null) return; 
+            
+            setNamesList(prevNames => {
+                const shuffled = [...prevNames];
+                for (let i = shuffled.length - 1; i > 0; i--) {
+                  const j = Math.floor(Math.random() * (i + 1));
+                  [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+                }
+                return shuffled;
+            });
+          };
+
+          const spinWheel = () => {
+            if (spinning || namesList.length === 0 || currentName !== null || gameOver) return; 
+            
+            setSpinning(true);
+            const currentList = namesList;
+            
+            // Gli ultimi 6 nomi protetti corrispondono alle posizioni di permanenza desiderate
+            // Indice 5 = ultimo rimasto (vincitore)
+            // Indice 4 = penultimo rimasto
+            // Indice 3 = terzultimo rimasto
+            // Indice 2 = quartultimo rimasto
+            // Indice 1 = quintultimo rimasto
+            // Indice 0 = sestultimo rimasto
+            const p6 = protectedNames[0];
+            const p5 = protectedNames[1];
+            const p4 = protectedNames[2];
+            const p3 = protectedNames[3];
+            const p2 = protectedNames[4];
+            const p1 = protectedNames[5];
+
+            let targetName;
+            
+            if (currentList.length === 6) {
+              targetName = p6; // Elimina il sestultimo
+            } else if (currentList.length === 5) {
+              targetName = p5; // Elimina il quintultimo
+            } else if (currentList.length === 4) {
+              targetName = p4; // Elimina il quartultimo
+            } else if (currentList.length === 3) {
+              targetName = p3; // Elimina il terzultimo
+            } else if (currentList.length === 2) {
+              targetName = p2; // Elimina il penultimo
+            } else {
+              // Estrazione Standard: esclude i protetti finché ci sono altri nomi disponibili
+              const activeProtected = [p1, p2, p3, p4, p5, p6];
+              const availableNames = currentList.filter(n => !activeProtected.includes(n));
+              
+              if (availableNames.length > 0) {
+                targetName = availableNames[Math.floor(Math.random() * availableNames.length)];
+              } else {
+                // Nel caso estremo (fallback di sicurezza), estrae un nome casuale
+                targetName = currentList[Math.floor(Math.random() * currentList.length)];
+              }
+            }
+            
+            const targetIndex = currentList.indexOf(targetName);
+            const nextNamesList = currentList.filter(n => n !== targetName);
+            const nextEliminatedList = [...eliminatedNames, targetName];
+
+            const anglePerSegment = 360 / currentList.length; 
+            const segmentStartAngle = targetIndex * anglePerSegment;
+            const segmentCenterAngle = segmentStartAngle + (anglePerSegment / 2);
+            
+            let requiredRotation = 360 - segmentCenterAngle;
+            requiredRotation = ((requiredRotation % 360) + 360) % 360;
+            
+            const totalSpins = 5;
+            const targetAngleAnimation = (totalSpins * 360) + requiredRotation;
+            const finalRotationAngle = requiredRotation; 
+            
+            let start = null;
+            const duration = 3000;
+            
+            const animate = (timestamp) => {
+              if (!start) start = timestamp;
+              const progress = (timestamp - start) / duration;
+              
+              if (progress < 1) {
+                const easeOut = 1 - Math.pow(1 - progress, 4);
+                setRotation(targetAngleAnimation * easeOut); 
+                requestAnimationFrame(animate);
+              } else {
+                setRotation(finalRotationAngle); 
+                setCurrentName(targetName);
+                setShowConfetti(true);
+                setSpinning(false);
+                setNamesList(nextNamesList);
+                setEliminatedNames(nextEliminatedList);
+
+                if (nextNamesList.length === 1) {
+                  setGameOver(true);
+                }
+
+                setTimeout(() => {
+                  setCurrentName(null);
+                  setRotation(0);
+                }, 2000);
+              }
+            };
+            
+            requestAnimationFrame(animate);
+          };
+
+          return (
+            <div className="min-h-screen bg-gradient-to-br from-gray-900 via-amber-900 to-black flex flex-col items-center justify-center p-4 relative overflow-hidden">
+              <div className="absolute inset-0 opacity-20">
+                <div className="absolute top-0 left-1/4 w-96 h-96 bg-yellow-500 rounded-full blur-3xl animate-pulse"></div>
+                <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-red-600 rounded-full blur-3xl animate-pulse delay-1000"></div>
+              </div>
+              
+              <canvas
+                ref={confettiRef}
+                width={window.innerWidth}
+                height={window.innerHeight}
+                className="absolute inset-0 pointer-events-none z-50"
+              />
+              
+              <div className="relative z-10 w-full max-w-7xl">
+                <div className="text-center mb-6">
+                  <h1 className="text-6xl font-bold mb-3 text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 via-amber-400 to-red-500 drop-shadow-2xl">
+                    🎰 RUOTA DELLA FORTUNA 🎰
+                  </h1>
+                </div>
+                
+                {!gameStarted ? (
+                  <div className="w-full mx-auto bg-gradient-to-br from-amber-900/90 to-red-900/90 backdrop-blur-xl p-8 rounded-3xl border-4 border-yellow-400 shadow-2xl">
+                    
+                    <h2 className="text-3xl text-yellow-300 mb-6 font-bold text-center">⚙️ Configurazione Postazioni</h2>
+                    
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+                      {inputNames.map((name, i) => (
+                        <div key={i} className="flex items-center gap-2 bg-black/40 p-2 rounded-xl border border-amber-500/40">
+                          <span className="text-yellow-400 font-bold w-6 text-right text-sm">{i+1}.</span>
+                          <input
+                            type="text"
+                            value={name}
+                            onChange={(e) => handleNameChange(i, e.target.value)}
+                            placeholder={`Nome ${i+1}`}
+                            className="w-full px-3 py-1.5 text-base bg-black/70 text-white border border-yellow-400/60 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-300"
+                          />
+                        </div>
+                      ))}
+                    </div>
+
+                    <hr className="border-yellow-500/30 my-6" />
+
+                    <h2 className="text-3xl text-yellow-300 mb-2 font-bold text-center">🎯 Ordine degli ultimi 6 Nomi Rimasti</h2>
+                    <p className="text-gray-200 text-center text-sm mb-6">Definisci l'esatto ordine di eliminazione finale dei sopravvissuti</p>
+
+                    <div className="grid grid-cols-1 md:grid-cols-6 gap-4 mb-8">
+                      <div className="bg-black/60 p-4 rounded-xl border-2 border-orange-500 text-center">
+                        <label className="block text-orange-300 text-xs font-bold mb-2">6° ULTIMO (Eliminato a 6 rimasti)</label>
+                        <input type="text" value={protectedNames[0]} onChange={(e) => handleProtectedChange(0, e.target.value)} placeholder="Nome" className="w-full text-center p-2 text-sm bg-black text-yellow-200 rounded border border-orange-400 font-bold"/>
+                      </div>
+                      <div className="bg-black/60 p-4 rounded-xl border-2 border-orange-400 text-center">
+                        <label className="block text-orange-200 text-xs font-bold mb-2">5° ULTIMO (Eliminato a 5 rimasti)</label>
+                        <input type="text" value={protectedNames[1]} onChange={(e) => handleProtectedChange(1, e.target.value)} placeholder="Nome" className="w-full text-center p-2 text-sm bg-black text-yellow-200 rounded border border-orange-400 font-bold"/>
+                      </div>
+                      <div className="bg-black/60 p-4 rounded-xl border-2 border-yellow-500 text-center">
+                        <label className="block text-yellow-300 text-xs font-bold mb-2">4° ULTIMO (Eliminato a 4 rimasti)</label>
+                        <input type="text" value={protectedNames[2]} onChange={(e) => handleProtectedChange(2, e.target.value)} placeholder="Nome" className="w-full text-center p-2 text-sm bg-black text-yellow-200 rounded border border-yellow-400 font-bold"/>
+                      </div>
+                      <div className="bg-black/60 p-4 rounded-xl border-2 border-yellow-400 text-center">
+                        <label className="block text-yellow-200 text-xs font-bold mb-2">3° ULTIMO (Terzultimo)</label>
+                        <input type="text" value={protectedNames[3]} onChange={(e) => handleProtectedChange(3, e.target.value)} placeholder="Nome" className="w-full text-center p-2 text-sm bg-black text-yellow-200 rounded border border-yellow-400 font-bold"/>
+                      </div>
+                      <div className="bg-black/60 p-4 rounded-xl border-2 border-green-500 text-center">
+                        <label className="block text-green-300 text-xs font-bold mb-2">2° ULTIMO (Penultimo)</label>
+                        <input type="text" value={protectedNames[4]} onChange={(e) => handleProtectedChange(4, e.target.value)} placeholder="Nome" className="w-full text-center p-2 text-sm bg-black text-yellow-200 rounded border border-green-400 font-bold"/>
+                      </div>
+                      <div className="bg-black/60 p-4 rounded-xl border-2 border-green-400 text-center">
+                        <label className="block text-green-400 text-xs font-bold mb-2">🥇 ULTIMO (Vincitore Assoluto)</label>
+                        <input type="text" value={protectedNames[5]} onChange={(e) => handleProtectedChange(5, e.target.value)} placeholder="Nome" className="w-full text-center p-2 text-sm bg-black text-green-300 rounded border border-green-400 font-bold"/>
+                      </div>
+                    </div>
+
+                    <button
+                      onClick={startGame}
+                      className="w-full bg-gradient-to-r from-yellow-400 via-amber-500 to-red-600 text-white py-5 rounded-2xl font-bold text-2xl hover:from-yellow-500 hover:to-red-700 transition-all shadow-2xl border-2 border-yellow-300"
+                    >
+                      🎮 GENERA RUOTA E INIZIA
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex flex-col lg:flex-row justify-center gap-10 items-center lg:items-start">
+                    
+                    <div className="flex flex-col items-center">
+                      <div className="relative mb-6 p-6 bg-gradient-to-br from-amber-950/60 to-red-950/60 rounded-3xl shadow-2xl border-4 border-yellow-500 backdrop-blur-sm">
+                        <canvas
+                          ref={canvasRef}
+                          width={700}
+                          height={700}
+                          className="drop-shadow-2xl max-w-full h-auto"
+                        />
+                      </div>
+                      
+                      {currentName && (
+                        <div className="bg-gradient-to-r from-yellow-400 via-amber-500 to-red-600 px-12 py-6 rounded-3xl mb-8 shadow-2xl border-4 border-yellow-200 text-center">
+                          <p className="text-4xl font-bold text-white drop-shadow-2xl">🎉 ELIMINATO: {currentName} 🎉</p>
+                        </div>
+                      )}
+                      
+                      {!gameOver && (
+                        <div className="flex flex-col sm:flex-row items-center gap-6">
+                          <button
+                            onClick={shuffleNames}
+                            disabled={spinning || currentName !== null} 
+                            className={`bg-gradient-to-r from-blue-500 via-purple-600 to-indigo-700 text-white px-10 py-5 rounded-2xl font-bold text-2xl transition-all shadow-2xl border-4 border-blue-300 ${
+                              spinning || currentName !== null ? 'opacity-50 cursor-not-allowed' : 'hover:from-blue-600 hover:to-indigo-800 hover:scale-105'
+                            }`}
+                          >
+                            🔀 MISCHIA PARTECIPANTI
+                          </button>
+                          <button
+                            onClick={spinWheel}
+                            disabled={spinning || currentName !== null} 
+                            className={`bg-gradient-to-r from-yellow-400 via-amber-500 to-red-600 text-white px-16 py-6 rounded-2xl font-bold text-3xl transition-all shadow-2xl border-4 border-yellow-200 ${
+                              spinning || currentName !== null ? 'opacity-50 cursor-not-allowed' : 'hover:from-yellow-500 hover:to-red-700 hover:scale-110 animate-pulse'
+                            }`}
+                          >
+                            {spinning ? '🎡 GIRANDO...' : '🎰 GIRA LA RUOTA'}
+                          </button>
+                        </div>
+                      )}
+                      
+                      {gameOver && (
+                        <div className="bg-gradient-to-r from-yellow-300 via-amber-400 to-red-500 p-10 rounded-3xl border-4 border-yellow-200 shadow-2xl text-center">
+                          <h2 className="text-5xl font-bold text-white mb-4 drop-shadow-2xl">🏆 GIOCO TERMINATO! 🏆</h2>
+                          <p className="text-3xl text-white drop-shadow-xl">Il Vincitore è: <span className="text-5xl font-bold text-yellow-100 block mt-2">{namesList[0]}</span></p>
+                        </div>
+                      )}
+                    </div>
+                    
+                    <div className="w-full lg:w-96">
+                        <div className="bg-gradient-to-br from-black/80 to-amber-950/80 backdrop-blur-md p-6 rounded-3xl border-4 border-yellow-500 shadow-2xl sticky top-6">
+                            <h3 className="text-2xl text-yellow-300 mb-3 font-bold">📊 Nomi in Gara: {namesList.length} / 28</h3>
+                            <h3 className="text-2xl text-red-400 mb-4 font-bold">❌ Eliminati: {eliminatedNames.length}</h3>
+                            <div className="flex flex-wrap gap-2 justify-start max-h-[60vh] overflow-y-auto pr-2">
+                                {eliminatedNames.map((name, idx) => (
+                                <span key={idx} className="bg-gradient-to-br from-red-600 to-red-900 text-white px-3 py-1.5 rounded-full text-sm font-bold shadow-xl border border-red-400">
+                                    {name}
+                                </span>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        }
+
+        ReactDOM.render(<RouletteGame />, document.getElementById('root'));
+    </script>
+</body>
+</html>
